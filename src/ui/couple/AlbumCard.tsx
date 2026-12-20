@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, useEffect, useMemo, useRef, useState } from 'react'
 import { ecoIndex } from '../../sim/eco/world'
 import { COUPLE_ECO } from '../../sim/couple/params'
 import { drawTank } from '../eco/drawTank'
@@ -40,7 +40,7 @@ function Viewer({ album, days, dateOf }: { album: Album; days: number[]; dateOf:
       {days.length > 1 && (
         <div className="actions">
           <button onClick={() => { if (!playing && i === days.length - 1) setAt(0); setPlaying(!playing) }}>{playing ? '停' : '播放縮時'}</button>
-          <input type="range" aria-label="第幾張" min={0} max={days.length - 1} value={i}
+          <input type="range" aria-label="第幾張" min={0} max={days.length - 1} value={i} style={{ '--fill': `${(i / (days.length - 1)) * 100}%` } as CSSProperties}
             onChange={(e) => { setPlaying(false); setAt(Number(e.target.value)) }} />
         </div>
       )}

@@ -5,6 +5,8 @@ import { cleanName, NAME_MAX } from '../../sim/names'
 import { derive, type Derived } from './derive'
 import { Evidence } from './Evidence'
 import { ROLE_INFO } from './labels'
+import { Confetti } from '../art/Confetti'
+import { Scene } from '../art/Scene'
 import { CopyBox } from '../CopyBox'
 import { encodeReplay, type Game, loadGame, type RoundLog, saveGame, type Stage } from './save'
 import { TankView } from './TankView'
@@ -150,8 +152,10 @@ function Over({ game, d, onAgain, onReset }: { game: Game; d: Derived; onAgain: 
   const [link, setLink] = useState('')
   return (
     <section className="narrow">
-      <h1>{ROLE_INFO[winner].name}獲勝</h1>
-      <p>{reason}。</p>
+      <div className="winner" role="status">
+        <Confetti colors={winner === 'saboteur' ? ['#e24d8b', '#9887ef', '#ffffff'] : ['#ffd25e', '#6ec3ff', '#ffffff']} />
+        <div><h1>{ROLE_INFO[winner].name}獲勝！</h1><p>{reason}。</p></div>
+      </div>
       <Roles game={game} d={d} />
       <div className="card">
         <h2>真相</h2>
@@ -175,6 +179,7 @@ function Setup({ onStart }: { onStart: (players: string[], reveal: boolean) => v
     : new Set(players).size < players.length ? '名字不能重複' : ''
   return (
     <section className="narrow">
+      <Scene kind="mystery" className="banner" />
       <h1>生態缸推理</h1>
       <p>大家一起養一個缸，但有人想偷偷把它搞死。每回合秘密選一個行動，看缸子變怎樣，再投票趕走最可疑的人。</p>
       <div className="card">

@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { suggestTargets } from '../../sim/rumor/codes'
 import { canBoost } from '../../sim/rumor/sim'
 import { BELIEVES, type RumorAction, type RumorState, TAGS } from '../../sim/rumor/types'
+import { Icon } from '../art/Icon'
 import { PALETTE } from '../palette'
 import type { Spot } from './layout'
 import { NetworkView } from './NetworkView'
@@ -48,7 +49,7 @@ export function TurnForm({ state, player, spots, onDone }: {
       <h1>選一個行動</h1>
       <div className="cards" role="group" aria-label="行動">
         {KINDS.map(([k, name, text]) => (
-          <button key={k} aria-pressed={kind === k} onClick={() => choose(k)}><b>{name}</b><small>{text}</small></button>
+          <button key={k} aria-pressed={kind === k} onClick={() => choose(k)}><Icon name={k} /><b>{name}</b><small>{text}</small></button>
         ))}
       </div>
       {kind === 'debunk' && (

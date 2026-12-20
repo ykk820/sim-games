@@ -8,6 +8,7 @@ import {
 } from '../../sim/couple/game'
 import { COUPLE_ECO, DAY } from '../../sim/couple/params'
 import { cleanName, NAME_MAX } from '../../sim/names'
+import { Scene } from '../art/Scene'
 import { CopyBox } from '../CopyBox'
 import { TankLegend } from '../eco/TankLegend'
 import { type Album, addPhotos, loadAlbum } from './album'
@@ -40,6 +41,7 @@ export function CoupleHome() {
   }
   return (
     <section className="narrow">
+      <Scene kind="couple" className="banner" />
       <h1>情侶生態缸</h1>
       <p>兩個人一起養一個缸，一個管天氣，一個管生物。缸子跟著真實時間走，每人每天照顧一次，再把連結傳給對方。</p>
       {tanks.length > 0 && (

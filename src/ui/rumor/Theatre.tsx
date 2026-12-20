@@ -1,9 +1,10 @@
-import { type ReactNode, useMemo, useState } from 'react'
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
 import { botAction, encodeGame, type RumorGame } from '../../sim/rumor/codes'
 import { awards, believers, runAll, score } from '../../sim/rumor/sim'
 import { rumorText } from '../../sim/rumor/text'
 import { tickRng } from '../../sim/rng'
 import { BELIEVES, IMMUNE, type RumorAction, type RumorEvent, type RumorState, TAGS, TRAITS, UNHEARD } from '../../sim/rumor/types'
+import { Confetti } from '../art/Confetti'
 import { PassPhone } from '../PassPhone'
 import { CopyBox } from '../CopyBox'
 import { LineChart, SampleTable } from '../LineChart'
@@ -76,9 +77,20 @@ export function Theatre({ game, live, actions }: { game: RumorGame; live: LiveTu
       </PassPhone>
   }
   const honours = over && revealed ? awards(states) : []
+  const ranks = score(state)
+  const first = ranks.filter((r) => r.rank === 1)
   const samples = states.slice(round === 0 && !revealed ? 1 : 0, round + 1).map((s) => ({ at: s.round, values: believers(s) }))
   return (
     <section className="arena">
+      {over && revealed && (
+        <div className="winner" role="status">
+          <Confetti colors={first.map((r) => PALETTE[r.rumor]).concat('#ffffff', '#ffcf5c')} />
+          <div>
+            <h1>{first.map((r) => names[r.rumor]).join('、')}獲勝！</h1>
+            <p>{first.length === 1 && `「${rumorText(state.rumors[first[0].rumor].text)}」`}騙到 {first[0].believers} 人</p>
+          </div>
+        </div>
+      )}
       <div className="controls">
         {over
           ? <button className="primary" onClick={replay}>重播</button>
@@ -94,18 +106,19 @@ export function Theatre({ game, live, actions }: { game: RumorGame; live: LiveTu
           <NetworkView from={shown} to={moving ? states[round + 1] : null} spots={spots} colors={PALETTE}
             focus={focus} selected={selected} showStarts={revealed} hideMessages={round === 0 && !revealed}
             onDone={onDone} onSelect={setSelected} />
-          <small>灰色沒聽過，空心聽過但不信，兩色代表同時信兩則，白點代表對某則免疫{revealed && '，圓圈是起點'}。</small>
+          <small>睡著的沒聽過，白臉的聽過但不信，張嘴的信了，兩色是同時信兩則，戴口罩的對某則免疫{revealed && '，圓圈是起點'}。</small>
         </div>
         <div className="side">
           <div className="card">
             <h2>{over ? '最終排名' : '目前排名'}</h2>
             {round === 0 && !revealed ? <p>謠言已經放出去了。起點在哪，播完才公布。</p> : (
               <ol className="ranking">
-                {score(state).map((r) => {
+                {ranks.map((r) => {
                   const rumor = state.rumors[r.rumor]
                   return (
                     <li key={r.rumor}>
-                      <button aria-pressed={focus === r.rumor} onClick={() => setFocus(focus === r.rumor ? null : r.rumor)}>
+                      <button aria-pressed={focus === r.rumor} style={{ '--team': PALETTE[r.rumor], '--share': `${(r.believers / community.people.length) * 100}%` } as CSSProperties}
+                        onClick={() => setFocus(focus === r.rumor ? null : r.rumor)}>
                         <b>{r.rank}</b><i style={{ background: PALETTE[r.rumor] }} />
                         <span>{rumor.player}
                           <small className="line">{rumorText(rumor.text)}</small>

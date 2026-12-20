@@ -1,5 +1,7 @@
 import { type MouseEvent, useEffect, useRef } from 'react'
 import { DOUBTS, IMMUNE, type RumorState } from '../../sim/rumor/types'
+import { drawFace, drawSpeech } from '../art/face'
+import { INK } from '../art/fish'
 import type { Spot } from './layout'
 
 const VIEW = 720
@@ -63,12 +65,12 @@ function draw(ctx: CanvasRenderingContext2D, s: Scene) {
   if (ctx.canvas.width !== VIEW * dpr) ctx.canvas.width = ctx.canvas.height = VIEW * dpr
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.globalAlpha = 1
-  ctx.fillStyle = '#161b19'
+  ctx.fillStyle = '#fff6f1'
   ctx.fillRect(0, 0, VIEW, VIEW)
   const { people } = s.from.community
   const at = (i: number) => [s.spots[i].x * VIEW, s.spots[i].y * VIEW] as const
 
-  ctx.strokeStyle = 'rgba(190,205,195,.13)'
+  ctx.strokeStyle = 'rgba(42,33,64,.1)'
   ctx.lineWidth = 1
   ctx.beginPath()
   people.forEach((p, i) => p.friends.forEach((f) => {
@@ -77,7 +79,7 @@ function draw(ctx: CanvasRenderingContext2D, s: Scene) {
   ctx.stroke()
 
   if (s.selected !== null) {
-    ctx.strokeStyle = 'rgba(255,255,255,.6)'
+    ctx.strokeStyle = INK
     ctx.beginPath()
     for (const f of people[s.selected].friends) { ctx.moveTo(...at(s.selected)); ctx.lineTo(...at(f)) }
     ctx.stroke()
@@ -98,35 +100,18 @@ function draw(ctx: CanvasRenderingContext2D, s: Scene) {
     const state = switched ? s.to! : s.from
     const beliefs = state.beliefs[i]
     const [x, y] = at(i)
-    const r = 2.6 + Math.sqrt(p.friends.length) * 1.5
-    if (beliefs.length === 0) {
-      ctx.globalAlpha = 1
-      // 聽過但不信：空心；沒聽過：實心灰
-      const heard = state.status[i].some((v) => v === DOUBTS || v === IMMUNE)
-      ctx.beginPath()
-      ctx.arc(x, y, r, 0, Math.PI * 2)
-      ctx.fillStyle = heard ? '#161b19' : '#59635d'
-      ctx.fill()
-      if (heard) { ctx.strokeStyle = '#7b867f'; ctx.lineWidth = 1.5; ctx.stroke() }
-    }
-    beliefs.forEach((rumor, k) => {
-      const slice = (Math.PI * 2) / beliefs.length
-      ctx.globalAlpha = s.focus === null || s.focus === rumor ? 1 : 0.15
-      ctx.fillStyle = s.colors[rumor]
-      ctx.beginPath()
-      if (beliefs.length > 1) ctx.moveTo(x, y)
-      ctx.arc(x, y, r + 1.5, k * slice - Math.PI / 2, (k + 1) * slice - Math.PI / 2)
-      ctx.fill()
-    })
-    // 免疫的人中間有一個白點；選了一則謠言時只看那一則
-    if (s.focus === null ? state.status[i].includes(IMMUNE) : state.status[i][s.focus] === IMMUNE) {
-      ctx.globalAlpha = 1
-      ctx.fillStyle = '#fff'
-      ctx.beginPath()
-      ctx.arc(x, y, Math.max(1.6, r * 0.4), 0, Math.PI * 2)
-      ctx.fill()
-    }
-    if (i === s.selected) ring(ctx, x, y, r + 5, '#fff')
+    const r = 4.6 + Math.sqrt(p.friends.length) * 1.7
+    // 剛被說服的人會彈一下
+    const since = s.progress - (arrival.get(i) ?? 2)
+    const pop = since > 0 && since < 0.12 ? 1 + Math.sin((since / 0.12) * Math.PI) * 0.5 : 1
+    const heard = state.status[i].some((v) => v === DOUBTS || v === IMMUNE)
+    // 選了一則謠言時，只看誰對那一則免疫
+    const immune = s.focus === null ? state.status[i].includes(IMMUNE) : state.status[i][s.focus] === IMMUNE
+    ctx.globalAlpha = s.focus === null || beliefs.length === 0 || beliefs.includes(s.focus) ? 1 : 0.2
+    drawFace(ctx, x, y, r * pop, beliefs.length ? 'believe' : heard ? 'doubt' : 'asleep',
+      beliefs.map((k) => (s.focus === null || s.focus === k ? s.colors[k] : '#e6dfee')), immune)
+    ctx.globalAlpha = 1
+    if (i === s.selected) ring(ctx, x, y, r + 5, INK)
   })
 
   if (!s.hideMessages) {
@@ -134,17 +119,14 @@ function draw(ctx: CanvasRenderingContext2D, s: Scene) {
       if (t <= 0 || t >= 1 || (s.focus !== null && s.focus !== m.rumor)) continue
       const [x0, y0] = at(m.from), [x1, y1] = at(m.to)
       ctx.globalAlpha = m.convinced ? 1 : 0.7 * (1 - t)
-      ctx.fillStyle = s.colors[m.rumor]
-      ctx.beginPath()
-      ctx.arc(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, m.convinced ? 3.4 : 2.2, 0, Math.PI * 2)
-      ctx.fill()
+      drawSpeech(ctx, x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, m.convinced ? 4.6 : 3, s.colors[m.rumor])
     }
   }
-  // 這回合的加碼（謠言的顏色）和闢謠（白色）從那個人身上擴散出去
+  // 這回合的加碼（謠言的顏色）和闢謠（深色）從那個人身上擴散出去
   for (const e of s.to?.events ?? []) {
     if (e.person === null || s.progress > 0.5) continue
     const size = 8 + s.progress * 70
-    ring(ctx, ...at(e.person), size, e.type === 'debunk' ? '#fff' : s.colors[e.rumor])
+    ring(ctx, ...at(e.person), size, e.type === 'debunk' ? INK : s.colors[e.rumor])
   }
   ctx.globalAlpha = 1
   if (s.showStarts) {
@@ -158,7 +140,7 @@ function draw(ctx: CanvasRenderingContext2D, s: Scene) {
 function ring(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
   ctx.globalAlpha = 1
   ctx.strokeStyle = color
-  ctx.lineWidth = 2
+  ctx.lineWidth = 3
   ctx.beginPath()
   ctx.arc(x, y, r, 0, Math.PI * 2)
   ctx.stroke()

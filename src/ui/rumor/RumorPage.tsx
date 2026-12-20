@@ -5,6 +5,7 @@ import { tickRng } from '../../sim/rng'
 import { decodeGame, packRumor, packTurns, randomRumor, unpackRumor, unpackTurns } from '../../sim/rumor/codes'
 import { createCommunity } from '../../sim/rumor/community'
 import { MAX_PLAYERS, MIN_PLAYERS, type Rumor, type Turns } from '../../sim/rumor/types'
+import { Scene } from '../art/Scene'
 import { PassPhone } from '../PassPhone'
 import { DesignForm } from './DesignForm'
 import { Theatre } from './Theatre'
@@ -90,6 +91,7 @@ function Setup({ onStart }: { onStart: (humans: string[], bots: number, every: n
           : total > MAX_PLAYERS ? `最多 ${MAX_PLAYERS} 位` : ''
   return (
     <section className="narrow">
+      <Scene kind="rumor" className="banner" />
       <h1>謠言遊戲</h1>
       <p>每人用 10 點設計一則謠言，放進同一個 300 人的社群。10 回合後，最多人相信的贏。</p>
       <div className="card">

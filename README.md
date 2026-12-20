@@ -34,3 +34,5 @@ npm run balance   # 跑隨機比賽看平衡，例如 npm run balance -- 100 pla
 
 推到 GitHub 公開 repo 的 `main`，在 Settings → Pages 把 Source 設成 GitHub Actions。
 `sim-games` 要放在 repo 的最上層，`.github/workflows` 才會生效。
+
+標題字體是 [jf open 粉圓](https://github.com/justfont/open-huninn-font)（SIL OFL 1.1），由 `@fontsource/huninn` 提供。

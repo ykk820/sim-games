@@ -19,7 +19,7 @@ export function Preview({ species, width, height, scale }: {
       ctx.clearRect(0, 0, width, height)
       const pace = t / 1000 * (1 + species.dna.speed * 0.8)
       drawCreature(ctx, species, width * 0.56, height / 2 + (still ? 0 : Math.sin(pace) * scale * 0.08),
-        1, 0, scale, still ? 0 : Math.sin(pace * 2))
+        1, 0, scale, still ? 0 : Math.sin(pace * 2), !still && t % 3400 < 140)
       if (!still) frame = requestAnimationFrame(draw)
     }
     draw(performance.now())

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { REGIONS } from '../../sim/eco/types'
 import { type Care, careIndex, type Who } from '../../sim/couple/game'
 import { cleanNote, NOTE_MAX } from '../../sim/couple/codes'
+import { Icon, type IconName } from '../art/Icon'
 import { careText } from './labels'
 
 type Draft = Care | { type: 'feed' } | { type: 'release'; kind: 'grazer' | 'hunter' } | { type: 'move'; from?: number }
@@ -17,6 +18,13 @@ const GARDEN: [string, string, Draft][] = [
   ['放生肉食動物', '選一區放 4 隻', { type: 'release', kind: 'hunter' }],
   ['搬家', '把 10 隻動物搬到別區', { type: 'move' }],
 ]
+
+function iconOf(d: Draft): IconName {
+  if (d.type === 'light') return d.up ? 'sun' : 'dim'
+  if (d.type === 'sky') return d.rain ? 'rain' : 'sun'
+  if (d.type === 'release') return d.kind === 'hunter' ? 'hunter' : 'release'
+  return d.type
+}
 
 function complete(d: Draft | null): Care | null {
   if (!d) return null
@@ -50,7 +58,7 @@ export function CareForm({ who, partner, onDone }: { who: Who; partner: string; 
           <h3>{title}</h3>
           <div className="cards">
             {options.map(([name, text, c]) => (
-              <button key={name} aria-pressed={!!care && careIndex(care) === careIndex(c)} onClick={() => setDraft(c)}>{name}<small>{text}</small></button>
+              <button key={name} aria-pressed={!!care && careIndex(care) === careIndex(c)} onClick={() => setDraft(c)}><Icon name={iconOf(c)} /><b>{name}</b><small>{text}</small></button>
             ))}
           </div>
         </div>
@@ -58,7 +66,7 @@ export function CareForm({ who, partner, onDone }: { who: Who; partner: string; 
       {who === 1 && (
         <div className="cards">
           {GARDEN.map(([name, text, d]) => (
-            <button key={name} aria-pressed={isKind(d)} onClick={() => { if (!isKind(d)) setDraft(d) }}>{name}<small>{text}</small></button>
+            <button key={name} aria-pressed={isKind(d)} onClick={() => { if (!isKind(d)) setDraft(d) }}><Icon name={iconOf(d)} /><b>{name}</b><small>{text}</small></button>
           ))}
         </div>
       )}

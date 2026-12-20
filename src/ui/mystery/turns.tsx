@@ -1,6 +1,7 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { REGIONS } from '../../sim/eco/types'
 import { type Action, type Card, CARDS, type Clue, type Role, type RoundResult } from '../../sim/mystery/game'
+import { Icon } from '../art/Icon'
 import { PassPhone } from '../PassPhone'
 import { CARD_INFO, ROLE_INFO } from './labels'
 
@@ -53,7 +54,7 @@ export function ActionForm({ player, role, onDone }: { player: number; role: Rol
       <div className="cards" role="group" aria-label="行動卡">
         {CARDS.map((c) => (
           <button key={c} aria-pressed={card === c} onClick={() => setCard(c)}>
-            <b>{CARD_INFO[c].name}</b>
+            <Icon name={c} /><b>{CARD_INFO[c].name}</b>
             <small>{dark ? `${CARD_INFO[c].dark}：${CARD_INFO[c].darkText}` : CARD_INFO[c].good}</small>
           </button>
         ))}

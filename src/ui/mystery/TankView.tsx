@@ -18,12 +18,13 @@ export function TankView({ frames, onEnd }: { frames: World[]; onEnd: () => void
 
   useEffect(() => {
     const ctx = ref.current!.getContext('2d')!
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     let frame = 0, before = performance.now()
     const loop = (now: number) => {
       const passed = Math.max(0, Math.min(now - before, 100)) / 1000
       before = now
       time.current = speed === Infinity ? last : Math.min(last, time.current + passed * TICKS_PER_SECOND * speed)
-      drawTank(ctx, frames, time.current)
+      drawTank(ctx, frames, time.current, { sway: still ? 0 : now / 1000 })
       setShown(Math.floor(time.current))
       if (time.current < last) frame = requestAnimationFrame(loop)
       else if (!ended.current) { ended.current = true; end.current() }

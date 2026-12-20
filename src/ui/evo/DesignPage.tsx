@@ -46,10 +46,10 @@ export function DesignPage() {
 
   return (
     <section className="design">
-      <h1>設計你的物種</h1>
+      <h1>捏一隻你的怪獸</h1>
       <div className="design-grid">
         <div className="preview card">
-          <Preview species={species} width={280} height={190} scale={34} />
+          <Preview species={species} width={312} height={230} scale={40} />
           <label>名稱
             <input value={draft.name} maxLength={NAME_MAX * 2} placeholder={`最多 ${NAME_MAX} 個字`}
               onChange={(e) => update({ name: e.target.value })} />

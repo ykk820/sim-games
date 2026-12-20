@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react'
+import { type CSSProperties, useEffect, useLayoutEffect, useMemo, useState } from 'react'
 import { decodeMatch } from '../sim/evo/codes'
+import { type GameKind, Scene } from './art/Scene'
 import { CoupleHome, JoinPage, TankPage } from './couple/CouplePage'
 import { Arena } from './evo/Arena'
 import { DebugPage } from './evo/DebugPage'
@@ -21,9 +22,15 @@ function useHash(): string {
 
 export function App() {
   const hash = useHash()
+  const theme = hash === '#/debug' ? 'evo' : /^#\/?(evo|rumor|mystery|couple)\b/.exec(hash)?.[1] ?? 'home'
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = theme
+    const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content', color)
+  }, [theme])
   return (
     <>
-      <header className="top"><a href="#/">隨機模擬遊戲</a></header>
+      <header className="top"><a href="#/">{theme !== 'home' && <span aria-hidden="true">←</span>}隨機模擬遊戲</a></header>
       <main>{route(hash)}</main>
     </>
   )
@@ -52,27 +59,24 @@ function SharedMatch({ code }: { code: string }) {
   return <Arena entries={match.species} actions={<a className="btn" href="#/evo">我也要設計</a>} />
 }
 
+const JARS: { kind: GameKind; name: string; hook: string; who: string; lid: string }[] = [
+  { kind: 'evo', name: '演化對戰', hook: '捏一隻怪獸，\n丟進去搶地盤', who: '1–8 人', lid: '#2a7539' },
+  { kind: 'rumor', name: '謠言遊戲', hook: '編一則鬼話，\n看它傳多遠', who: '1–6 人，一支手機', lid: '#d23a5c' },
+  { kind: 'mystery', name: '生態缸推理', hook: '有人偷偷搞破壞，\n把他抓出來', who: '4–8 人，一支手機', lid: '#176579' },
+  { kind: 'couple', name: '情侶生態缸', hook: '兩個人，\n每天一起養一缸', who: '2 人，用連結輪流', lid: '#7250d2' },
+]
+
 function Home() {
   return (
-    <section>
-      <h1>選一款遊戲</h1>
-      <div className="games">
-        <a className="card game" href="#/evo">
-          <h2>演化對戰</h2>
-          <p>用 20 點設計一個物種，丟進同一個世界，最後活最多的人贏。</p>
-        </a>
-        <a className="card game" href="#/rumor">
-          <h2>謠言遊戲</h2>
-          <p>一支手機輪流傳，每人設計一則謠言，看誰的在 300 人的社群裡傳最開。</p>
-        </a>
-        <a className="card game" href="#/mystery">
-          <h2>生態缸推理</h2>
-          <p>4–8 人，一支手機輪流傳，抓出偷偷把缸搞死的人。</p>
-        </a>
-        <a className="card game" href="#/couple">
-          <h2>情侶生態缸</h2>
-          <p>兩個人一起養一個缸，每天輪流照顧，用連結傳給對方。</p>
-        </a>
+    <section className="home">
+      <h1>挑一罐，打開來玩</h1>
+      <div className="shelf">
+        {JARS.map((j) => (
+          <a key={j.kind} className="jar" href={`#/${j.kind}`} style={{ '--lid': j.lid } as CSSProperties}>
+            <span className="glass"><Scene kind={j.kind} className="" /></span>
+            <span className="sticker"><b>{j.name}</b><span>{j.hook}</span><small>{j.who}</small></span>
+          </a>
+        ))}
       </div>
     </section>
   )
