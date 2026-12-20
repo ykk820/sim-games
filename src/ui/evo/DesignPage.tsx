@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { cleanName, NAME_MAX } from '../../sim/names'
 import { mulberry32 } from '../../sim/rng'
+import { type MapId, MAPS } from '../../sim/evo/maps'
 import { encodeSpecies, randomSpecies, totalPoints, withRandomRules } from '../../sim/evo/codes'
 import { DIETS, DNA_POINTS, type Gene, GENE_MAX, GENE_MIN, GENES, MAX_RULES, type Rule, type Species, THENS, WHENS } from '../../sim/evo/types'
 import { CopyBox } from '../CopyBox'
 import { Arena } from './Arena'
 import { COLOR_NAMES, PALETTE } from '../palette'
 import { PointSlider } from '../PointSlider'
-import { DIET_INFO, GENE_INFO, THEN_INFO, WHEN_INFO } from './labels'
+import { DIET_INFO, GENE_INFO, MAP_INFO, THEN_INFO, WHEN_INFO } from './labels'
 import { loadMine, saveMine } from './mySpecies'
 import { Preview } from './Preview'
 
@@ -25,6 +26,7 @@ function withBots(me: Species): Species[] {
 export function DesignPage() {
   const [draft, setDraft] = useState(loadMine)
   const [code, setCode] = useState('')
+  const [map, setMap] = useState<MapId>('meadow')
   const [match, setMatch] = useState<{ id: number; entries: Species[] } | null>(null)
   const species: Species = { ...draft, name: cleanName(draft.name) }
   const left = DNA_POINTS - totalPoints(draft.dna)
@@ -38,9 +40,9 @@ export function DesignPage() {
   const fight = () => setMatch({ id: (match?.id ?? 0) + 1, entries: withBots({ ...species, name: species.name || '我的物種' }) })
 
   if (match) {
-    return <Arena key={match.id} entries={match.entries} mine={species.name || '我的物種'} actions={<>
+    return <Arena key={match.id} entries={match.entries} map={map} hands mine={species.name || '我的物種'} actions={<>
       <button className="primary" onClick={fight}>換一批對手</button>
-      <button onClick={() => setMatch(null)}>回去改配點</button>
+      <button onClick={() => setMatch(null)}>回去改配點或場地</button>
     </>} />
   }
 
@@ -90,8 +92,10 @@ export function DesignPage() {
           <RuleBlocks rules={draft.rules} onChange={(rules) => update({ rules })} />
         </div>
       </div>
+      <MapPicker value={map} onChange={setMap} />
       <div className="actions">
         <button className="primary" onClick={fight}>跟 {BOTS} 個電腦打一場</button>
+        <a className="btn" href="#/evo/run">帶牠去闖關</a>
         <button disabled={!species.name} onClick={() => setCode(encodeSpecies(species))}>產生參賽碼</button>
         <a className="btn" href="#/evo/match">辦比賽</a>
         {!species.name && <small>先取名字才能產生參賽碼</small>}
@@ -101,10 +105,25 @@ export function DesignPage() {
   )
 }
 
-function RuleBlocks({ rules, onChange }: { rules: readonly Rule[]; onChange: (rules: Rule[]) => void }) {
+export function MapPicker({ value, onChange }: { value: MapId; onChange: (map: MapId) => void }) {
+  return (
+    <fieldset className="card places"><legend className="sr">場地</legend><h2>在哪裡打</h2>
+      <div>
+        {MAPS.map((m) => (
+          <button key={m} type="button" aria-pressed={value === m} onClick={() => onChange(m)}>
+            <i style={{ background: `linear-gradient(135deg, ${MAP_INFO[m].ground[0]} 55%, ${MAP_INFO[m].ground[1]} 55%)` }} />
+            <span>{MAP_INFO[m].name}<small>{MAP_INFO[m].text}</small></span>
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+export function RuleBlocks({ rules, max = MAX_RULES, onChange }: { rules: readonly Rule[]; max?: number; onChange: (rules: Rule[]) => void }) {
   const set = (i: number, patch: Partial<Rule>) => onChange(rules.map((r, k) => (k === i ? { ...r, ...patch } : r)))
   return (
-    <fieldset><legend>行為規則（不花點數，最多 {MAX_RULES} 條）</legend>
+    <fieldset><legend>行為規則（不花點數，最多 {max} 條）</legend>
       {rules.map((r, i) => (
         <div className="rule" key={i}>
           <span>如果</span>
@@ -118,7 +137,7 @@ function RuleBlocks({ rules, onChange }: { rules: readonly Rule[]; onChange: (ru
           <button type="button" onClick={() => onChange(rules.filter((_, k) => k !== i))}>移除</button>
         </div>
       ))}
-      {rules.length < MAX_RULES && <button type="button" onClick={() => onChange([...rules, { when: 'hungry', then: 'food' }])}>加一條規則</button>}
+      {rules.length < max && <button type="button" onClick={() => onChange([...rules, { when: 'hungry', then: 'food' }])}>加一條規則</button>}
       <p><small>由上往下看，第一條做得到的生效；都不成立就照個性走。</small></p>
     </fieldset>
   )

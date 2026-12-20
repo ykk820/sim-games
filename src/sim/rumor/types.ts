@@ -1,3 +1,5 @@
+import type { RumorText } from './text'
+
 export const TAGS = ['八卦', '科技', '美食', '校園'] as const
 export const TRAITS = ['inflame', 'credible', 'sticky'] as const
 export type Trait = (typeof TRAITS)[number]
@@ -31,7 +33,7 @@ export interface Community {
 export interface Rumor {
   player: string
   /** 謠言文字：[系, 人, 事] 在模板裡的編號 */
-  text: readonly [number, number, number]
+  text: RumorText
   traits: Record<Trait, number>
   tag: number
   starts: readonly number[]

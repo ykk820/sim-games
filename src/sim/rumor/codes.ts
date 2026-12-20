@@ -4,7 +4,7 @@ import type { Rng } from '../rng'
 import { createCommunity } from './community'
 import { RUMOR_PARAMS } from './params'
 import { canBoost, rumorCost, startCost } from './sim'
-import { TEMPLATES } from './text'
+import { cleanText, type RumorText, TEMPLATES } from './text'
 import {
   BELIEVES, type Community, IMMUNE, MAX_PLAYERS, MAX_STARTS, MIN_PLAYERS, type Rumor, RUMOR_POINTS, type RumorAction,
   type RumorState, TAGS, TRAIT_MAX, TRAITS, type Turns,
@@ -24,13 +24,14 @@ export function unpackRumor(raw: unknown, community: Community): Rumor | null {
   if (!Array.isArray(raw) || raw.length !== 5) return null
   const [player, text, traits, tag, starts] = raw
   if (typeof player !== 'string' || !player || cleanName(player) !== player) return null
-  if (!Array.isArray(text) || text.length !== 3 || !text.every((v, i) => isIndex(v, TEMPLATES[i].length))) return null
+  if (typeof text === 'string' ? !text || cleanText(text) !== text
+    : !Array.isArray(text) || text.length !== 3 || !text.every((v, i) => isIndex(v, TEMPLATES[i].length))) return null
   if (!Array.isArray(traits) || traits.length !== TRAITS.length || !traits.every((v) => isIndex(v, TRAIT_MAX + 1))) return null
   if (!isIndex(tag, TAGS.length)) return null
   if (!Array.isArray(starts) || starts.length < 1 || starts.length > MAX_STARTS) return null
   if (new Set(starts).size !== starts.length || !starts.every((s) => community.candidates.includes(s))) return null
   const rumor: Rumor = {
-    player, text: text as [number, number, number], tag, starts,
+    player, text: text as RumorText, tag, starts,
     traits: { inflame: traits[0], credible: traits[1], sticky: traits[2] },
   }
   return rumorCost(community, rumor) <= RUMOR_POINTS ? rumor : null

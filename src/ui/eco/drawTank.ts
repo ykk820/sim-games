@@ -12,6 +12,8 @@ export interface TankExtras {
   sway?: number
   /** 植物枯黃的程度，0–1 */
   wither?: number
+  /** 不畫分區的線和名字 */
+  plain?: boolean
   /** 動物 id → 頭上的名字 */
   tags?: ReadonlyMap<number, string>
   /** 畫在動物後面、前面的東西 */
@@ -80,7 +82,7 @@ function facing(frames: readonly World[], i: number, id: number): number {
 
 /** time 是 frames 裡的位置，可以有小數。 */
 export function drawTank(ctx: CanvasRenderingContext2D, frames: readonly World[], time: number, extras: TankExtras = {}) {
-  const { sway = 0, wither = 0, tags } = extras
+  const { sway = 0, wither = 0, tags, plain = false } = extras
   if (ctx.canvas.width !== W) { ctx.canvas.width = W; ctx.canvas.height = H }
   const i = Math.floor(time)
   const t = time - i
@@ -104,8 +106,8 @@ export function drawTank(ctx: CanvasRenderingContext2D, frames: readonly World[]
   ctx.setLineDash([3, 11])
   ctx.lineCap = 'round'
   ctx.beginPath()
-  for (let c = 1; c < REGION_COLS; c++) { ctx.moveTo((W * c) / REGION_COLS, 0); ctx.lineTo((W * c) / REGION_COLS, H) }
-  for (let r = 1; r < REGION_ROWS; r++) { ctx.moveTo(0, (H * r) / REGION_ROWS); ctx.lineTo(W, (H * r) / REGION_ROWS) }
+  if (!plain) for (let c = 1; c < REGION_COLS; c++) { ctx.moveTo((W * c) / REGION_COLS, 0); ctx.lineTo((W * c) / REGION_COLS, H) }
+  if (!plain) for (let r = 1; r < REGION_ROWS; r++) { ctx.moveTo(0, (H * r) / REGION_ROWS); ctx.lineTo(W, (H * r) / REGION_ROWS) }
   ctx.stroke()
   ctx.setLineDash([])
 
@@ -150,7 +152,7 @@ export function drawTank(ctx: CanvasRenderingContext2D, frames: readonly World[]
     }
   }
   ctx.font = '22px Huninn, system-ui, sans-serif'
-  REGIONS.forEach((name, r) => {
+  if (!plain) REGIONS.forEach((name, r) => {
     const x = (W * (r % REGION_COLS)) / REGION_COLS + 10, y = (H * Math.floor(r / REGION_COLS)) / REGION_ROWS + 10
     ctx.fillStyle = 'rgba(255,255,255,.8)'
     ctx.beginPath(); ctx.roundRect(x, y, 60, 32, 16); ctx.fill()

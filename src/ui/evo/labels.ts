@@ -1,3 +1,7 @@
+import type { MapId } from '../../sim/evo/maps'
+import type { Power } from '../../sim/evo/powers'
+import type { RunCard } from '../../sim/evo/run'
+import type { IconName } from '../art/Icon'
 import type { Diet, Gene, Rule, Species, Then, When } from '../../sim/evo/types'
 import { PALETTE } from '../palette'
 
@@ -20,6 +24,27 @@ export const WHEN_INFO: Record<When, string> = {
 }
 export const THEN_INFO: Record<Then, string> = {
   food: '只管找食物，不逃', hunt: '追最近的獵物', flee: '逃跑', spread: '離同伴遠一點', rest: '停下來省能量',
+}
+export const MAP_INFO: Record<MapId, { name: string; text: string; ground: readonly [string, string, string] }> = {
+  meadow: { name: '草原', text: '什麼都剛剛好', ground: ['#dff3bd', '#cfeaa5', '#eaf8d2'] },
+  desert: { name: '沙漠', text: '草很少，但一口抵一口半', ground: ['#f8e3b0', '#f1d491', '#fdf0cd'] },
+  jungle: { name: '叢林', text: '到處都是草，擠到不行', ground: ['#b9e39a', '#a2d681', '#cdeeb3'] },
+  ice: { name: '冰原', text: '光站著就很耗能量', ground: ['#dcf0fa', '#c5e4f3', '#f1fafe'] },
+  island: { name: '小島', text: '地方只有三分之一，躲不掉', ground: ['#f6ecc9', '#d3eaa8', '#fbf6e2'] },
+  swamp: { name: '怪沼澤', text: '突變快五倍，生出來都不太像', ground: ['#d6dfb4', '#c9c3dd', '#e4ead0'] },
+}
+export const POWER_INFO: Record<Power, { name: string; text: string; icon: IconName }> = {
+  feast: { name: '撒草', text: '一大片草，誰都能吃', icon: 'feed' },
+  bless: { name: '灌能量', text: '圈內自己人更快生小孩', icon: 'heart' },
+  gust: { name: '吹風', text: '把圈內全部吹開', icon: 'gust' },
+  bolt: { name: '落雷', text: '圈內全滅，包括自己人', icon: 'bolt' },
+}
+export const CARD_INFO: Record<RunCard, { name: string; text: string; icon: IconName }> = {
+  points: { name: '長大', text: '多 3 點可以配', icon: 'plant' },
+  herd: { name: '生力軍', text: '每關開場多 6 隻', icon: 'release' },
+  mana: { name: '神力', text: '開場多 10 神力，恢復快 25%', icon: 'bolt' },
+  rule: { name: '變聰明', text: '多一條行為規則', icon: 'debunk' },
+  life: { name: '多一條命', text: '可以多輸一次', icon: 'heart' },
 }
 export const ruleText = (r: Rule) => `${WHEN_INFO[r.when]}，就${THEN_INFO[r.then]}`
 

@@ -6,6 +6,8 @@ import { Arena } from './evo/Arena'
 import { DebugPage } from './evo/DebugPage'
 import { DesignPage } from './evo/DesignPage'
 import { MatchPage } from './evo/MatchPage'
+import { RunPage } from './evo/RunPage'
+import { SandboxPage, SharedTank } from './sandbox/SandboxPage'
 import { MysteryPage } from './mystery/MysteryPage'
 import { SharedMystery } from './mystery/ReplayPage'
 import { RumorPage, SharedRumor } from './rumor/RumorPage'
@@ -22,7 +24,7 @@ function useHash(): string {
 
 export function App() {
   const hash = useHash()
-  const theme = hash === '#/debug' ? 'evo' : /^#\/?(evo|rumor|mystery|couple)\b/.exec(hash)?.[1] ?? 'home'
+  const theme = hash === '#/debug' ? 'evo' : /^#\/?(evo|rumor|mystery|couple|sandbox)\b/.exec(hash)?.[1] ?? 'home'
   useLayoutEffect(() => {
     document.documentElement.dataset.theme = theme
     const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
@@ -47,6 +49,9 @@ function route(hash: string) {
   if (hash === '#/rumor') return <RumorPage />
   if (hash === '#/evo') return <DesignPage />
   if (hash === '#/evo/match') return <MatchPage />
+  if (hash === '#/evo/run') return <RunPage />
+  if (hash === '#/sandbox') return <SandboxPage />
+  if (hash.startsWith('#sandbox=')) return <SharedTank key={hash} code={hash.slice(9)} />
   if (hash === '#/debug') return <DebugPage />
   return <Home />
 }
@@ -56,7 +61,7 @@ function SharedMatch({ code }: { code: string }) {
   if (!match.ok) {
     return <section><h1>打不開這場比賽</h1><p>{match.error}</p><a className="btn" href="#/evo">自己設計一隻</a></section>
   }
-  return <Arena entries={match.species} actions={<a className="btn" href="#/evo">我也要設計</a>} />
+  return <Arena entries={match.species} map={match.map} log={match.log} actions={<a className="btn" href="#/evo">我也要設計</a>} />
 }
 
 const JARS: { kind: GameKind; name: string; hook: string; who: string; lid: string }[] = [
@@ -64,6 +69,7 @@ const JARS: { kind: GameKind; name: string; hook: string; who: string; lid: stri
   { kind: 'rumor', name: '謠言遊戲', hook: '編一則鬼話，\n看它傳多遠', who: '1–6 人，一支手機', lid: '#d23a5c' },
   { kind: 'mystery', name: '生態缸推理', hook: '有人偷偷搞破壞，\n把他抓出來', who: '4–8 人，一支手機', lid: '#176579' },
   { kind: 'couple', name: '情侶生態缸', hook: '兩個人，\n每天一起養一缸', who: '2 人，用連結輪流', lid: '#7250d2' },
+  { kind: 'sandbox', name: '沙盒缸', hook: '沒有規則，\n想放什麼就放什麼', who: '1 人', lid: '#1c78ab' },
 ]
 
 function Home() {

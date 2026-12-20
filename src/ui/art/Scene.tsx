@@ -4,7 +4,7 @@ import { drawCreature } from '../evo/creature'
 import { drawFace, drawSpeech } from './face'
 import { drawBubble, drawFish, drawWeed, INK } from './fish'
 
-export type GameKind = 'evo' | 'rumor' | 'mystery' | 'couple'
+export type GameKind = 'evo' | 'rumor' | 'mystery' | 'couple' | 'sandbox'
 type Ctx = CanvasRenderingContext2D
 type Painter = (ctx: Ctx, w: number, h: number, t: number) => void
 
@@ -136,7 +136,34 @@ const couple: Painter = (ctx, w, h, t) => {
   rising(ctx, w, h, t)
 }
 
-const PAINT: Record<GameKind, Painter> = { evo, rumor, mystery, couple }
+const DROPS = ['grazer', 'weed', 'hunter', 'invader', 'grazer', 'weed'] as const
+const sandbox: Painter = (ctx, w, h, t) => {
+  water(ctx, w, h, '#c9f0fb', '#7cc9e8', '#f6dcae')
+  for (let i = 0; i < w / 30; i++) drawWeed(ctx, i * 30 + 10, h - 34, 24, Math.sin(t * 1.1 + i) * 4, 0, i)
+  // 各種東西一直從上面掉進來
+  DROPS.forEach((kind, i) => {
+    const p = (t * 0.13 + i / DROPS.length) % 1
+    const x = w * (0.16 + ((i * 41) % 70) / 100) + Math.sin(t * 1.3 + i * 2) * 10
+    const y = -30 + p * (h + 60)
+    if (kind === 'weed') drawWeed(ctx, x, y, 26, Math.sin(t * 2 + i) * 5, 0, i)
+    else drawFish(ctx, kind, x, y, kind === 'hunter' ? 20 : 16, i % 2 ? 1 : -1, t * 8 + i)
+  })
+  // 偶爾打雷
+  const flash = t % 5
+  if (flash < 0.35) {
+    const x = w * (0.3 + (Math.floor(t / 5) % 3) * 0.2)
+    ctx.lineJoin = 'round'
+    for (const [color, width] of [[INK, 11], ['#ffd93b', 6]] as const) {
+      ctx.strokeStyle = color; ctx.lineWidth = width
+      ctx.beginPath()
+      for (let k = 0; k <= 5; k++) ctx.lineTo(x + (k % 2 ? 12 : -12), k * h * 0.13)
+      ctx.stroke()
+    }
+  }
+  rising(ctx, w, h, t)
+}
+
+const PAINT: Record<GameKind, Painter> = { evo, rumor, mystery, couple, sandbox }
 
 /** 每款遊戲的小動畫。純裝飾，螢幕報讀器會略過。 */
 export function Scene({ kind, className = 'scene' }: { kind: GameKind; className?: string }) {

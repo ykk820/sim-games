@@ -8,5 +8,12 @@ export const FACTS = [
 ]
 export const TEMPLATES = [DEPARTMENTS, CHARACTERS, FACTS] as const
 
-export const rumorText = ([d, c, f]: readonly [number, number, number]) =>
+export const TEXT_MAX = 40
+/** 自己打的謠言：拿掉控制字元和前後空白，最多 40 個字。 */
+export const cleanText = (text: string) => [...text.replace(/\p{C}/gu, '').trim()].slice(0, TEXT_MAX).join('').trim()
+
+export type RumorText = readonly [number, number, number] | string
+
+export const rumorText = (text: RumorText) => (typeof text === 'string' ? text : fill(text))
+const fill = ([d, c, f]: readonly [number, number, number]) =>
   `${DEPARTMENTS[d]}的${CHARACTERS[c]}${FACTS[f].startsWith('其實') ? '' : '其實'}${FACTS[f]}`

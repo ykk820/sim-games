@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { mulberry32 } from '../../sim/rng'
 import { randomText } from '../../sim/rumor/codes'
 import { rumorCost, startCost } from '../../sim/rumor/sim'
-import { rumorText, TEMPLATES } from '../../sim/rumor/text'
+import { cleanText, rumorText, TEMPLATES, TEXT_MAX } from '../../sim/rumor/text'
 import {
   type Community, MAX_STARTS, type Rumor, RUMOR_POINTS, TAGS, TRAIT_MAX, TRAITS, type Trait,
 } from '../../sim/rumor/types'
@@ -22,6 +22,9 @@ export function DesignForm({ community, player, onLock }: {
   const [rumor, setRumor] = useState<Rumor>(() => ({
     player, text: newText(), traits: { inflame: 0, credible: 0, sticky: 0 }, tag: 0, starts: [],
   }))
+  /** 自己打的字，null 是用現成的句子 */
+  const [own, setOwn] = useState<string | null>(null)
+  const write = (value: string) => { setOwn(value); update({ text: cleanText(value) }) }
   const left = RUMOR_POINTS - rumorCost(community, rumor)
   const update = (patch: Partial<Rumor>) => setRumor({ ...rumor, ...patch })
   const toggle = (id: number) => update({
@@ -32,17 +35,23 @@ export function DesignForm({ community, player, onLock }: {
     <section className="rumor-design">
       <h1>{player}的謠言</h1>
       <div className="card">
-        <p className="quote">{rumorText(rumor.text)}</p>
+        <p className="quote">{rumorText(rumor.text) || '……'}</p>
+        {own !== null && (
+          <label>你的謠言（最多 {TEXT_MAX} 個字）
+            <textarea rows={2} maxLength={TEXT_MAX * 2} value={own} autoFocus onChange={(e) => write(e.target.value)} />
+          </label>
+        )}
         <div className="actions">
-          {TEMPLATES.map((list, i) => (
+          {typeof rumor.text !== 'string' && TEMPLATES.map((list, i) => (
             <select key={i} aria-label={['系所', '角色', '事情'][i]} value={rumor.text[i]}
-              onChange={(e) => update({ text: rumor.text.map((v, k) => (k === i ? Number(e.target.value) : v)) as [number, number, number] })}>
+              onChange={(e) => update({ text: (rumor.text as [number, number, number]).map((v, k) => (k === i ? Number(e.target.value) : v)) as [number, number, number] })}>
               {list.map((t, v) => <option key={v} value={v}>{t}</option>)}
             </select>
           ))}
-          <button onClick={() => update({ text: newText() })}>隨機換一句</button>
+          {own === null && <button onClick={() => write(rumorText(rumor.text))}>自己改字</button>}
+          <button onClick={() => { setOwn(null); update({ text: newText() }) }}>{own === null ? '隨機換一句' : '用現成的句子'}</button>
         </div>
-        <small>文字只是好笑用的，不影響傳播</small>
+        <small>文字只是好笑用的，不影響傳播。{own !== null && '編虛構的就好，別寫真的同學。'}</small>
       </div>
       <p className="points sticky-points" role="status">還剩 <strong>{left}</strong> 點（起點和屬性共用）</p>
       <div className="card">
@@ -78,8 +87,8 @@ export function DesignForm({ community, player, onLock }: {
         ))}
       </div>
       <div className="actions">
-        <button className="primary" disabled={rumor.starts.length === 0} onClick={() => onLock(rumor)}>選好了，蓋起來</button>
-        <small>{rumor.starts.length === 0 ? '至少選一個起點' : left > 0 ? `還有 ${left} 點沒用` : ''}</small>
+        <button className="primary" disabled={rumor.starts.length === 0 || !rumor.text} onClick={() => onLock(rumor)}>選好了，蓋起來</button>
+        <small>{!rumor.text ? '謠言還沒寫' : rumor.starts.length === 0 ? '至少選一個起點' : left > 0 ? `還有 ${left} 點沒用` : ''}</small>
       </div>
     </section>
   )

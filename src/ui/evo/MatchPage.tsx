@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import type { MapId } from '../../sim/evo/maps'
 import { encodeSpecies, findCodes, prepareMatch } from '../../sim/evo/codes'
 import { MAX_PLAYERS, type Species } from '../../sim/evo/types'
 import { Arena } from './Arena'
+import { MapPicker } from './DesignPage'
 import { displayColors } from './labels'
 import { loadEntries, loadMine, saveEntries } from './mySpecies'
 import { Preview } from './Preview'
@@ -10,6 +12,7 @@ export function MatchPage() {
   const [entries, setEntries] = useState<Species[]>(loadEntries)
   const [text, setText] = useState('')
   const [message, setMessage] = useState('')
+  const [map, setMap] = useState<MapId>('meadow')
   const [running, setRunning] = useState(false)
   const mine = loadMine()
   // 用跟比賽一樣的順序分顏色，開打後才不會換色
@@ -37,7 +40,7 @@ export function MatchPage() {
   }
 
   if (running) {
-    return <Arena entries={entries} actions={<button onClick={() => setRunning(false)}>回到名單</button>} />
+    return <Arena entries={entries} map={map} actions={<button onClick={() => setRunning(false)}>回到名單</button>} />
   }
   return (
     <section>
@@ -67,6 +70,7 @@ export function MatchPage() {
           </li>
         ))}
       </ul>
+      <MapPicker value={map} onChange={setMap} />
       <div className="actions">
         <button className="primary" disabled={entries.length < 2} onClick={() => setRunning(true)}>開始比賽</button>
         <a className="btn" href="#/evo">回去設計</a>

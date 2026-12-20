@@ -1,5 +1,6 @@
 import { type Rng, tickRng } from '../rng'
 import { DEFAULT_PARAMS, type EvoParams } from './params'
+import { applyPowers, type LoggedPower, type PowerUse } from './powers'
 import {
   type Animal, type Birth, type Diet, type Dna, type EvoState, GENE_MAX, GENE_MIN, GENES, type Plant,
   type Species, type TeamStats, type Then,
@@ -12,6 +13,8 @@ const CELL = 6
 
 export function initState(
   species: readonly Species[], seed: number, p: EvoParams = DEFAULT_PARAMS,
+  /** 每隊比標準多幾隻（可以是負的），闖關用 */
+  herds: readonly number[] = [],
 ): EvoState {
   const rng = tickRng(seed, -1)
   const animals: Animal[] = []
@@ -21,8 +24,8 @@ export function initState(
   const cell = p.world / side
   species.forEach((s, team) => {
     const slots = shuffle(Array.from({ length: side * side }, (_, i) => i), rng)
-    for (let i = 0; i < p.startCount; i++) {
-      const slot = slots[i]
+    for (let i = 0; i < p.startCount + (herds[team] ?? 0); i++) {
+      const slot = slots[i % slots.length]
       const [dx, dy] = randomDirection(rng)
       animals.push({
         birth: { id: nextId++, team, dna: { ...s.dna }, tick: 0, generation: 1, parent: null },
@@ -33,16 +36,19 @@ export function initState(
     }
   })
   const plants = Array.from({ length: p.plantStart }, () => randomPlant(rng, p))
-  const teams = species.map(() => ({
-    alive: p.startCount, kills: 0, extinctAt: null, peak: p.startCount,
-  }))
+  const teams = species.map((_, team) => {
+    const n = p.startCount + (herds[team] ?? 0)
+    return { alive: n, kills: 0, extinctAt: null, peak: n }
+  })
   return { seed, tick: 0, nextId, species, animals, plants, teams }
 }
 
-/** 純函式：不改 state。這款遊戲開打後不能操作，所以 actions 永遠是空的。 */
+/** 純函式：不改 state。uses 是玩家這個 tick 用的神之手，沒有就是空的。 */
 export function step(
-  state: EvoState, _actions: readonly never[], rng: Rng, p: EvoParams = DEFAULT_PARAMS,
+  before0: EvoState, uses: readonly PowerUse[], rng: Rng, p: EvoParams = DEFAULT_PARAMS,
 ): EvoState {
+  // 神之手用自己的亂數流，沒出手的 tick 結果才跟以前一樣
+  const state = uses.length ? applyPowers(before0, uses, tickRng(before0.seed, 1_000_000 + before0.tick), p) : before0
   const tick = state.tick + 1
   const { species } = state
 
@@ -143,8 +149,8 @@ export function step(
 }
 
 /** 從任一個 state 跑到指定 tick。 */
-export function runTo(state: EvoState, tick: number, p: EvoParams = DEFAULT_PARAMS): EvoState {
-  while (state.tick < tick) state = step(state, [], tickRng(state.seed, state.tick), p)
+export function runTo(state: EvoState, tick: number, p: EvoParams = DEFAULT_PARAMS, log: readonly LoggedPower[] = []): EvoState {
+  while (state.tick < tick) state = step(state, log.filter((u) => u.tick === state.tick), tickRng(state.seed, state.tick), p)
   return state
 }
 

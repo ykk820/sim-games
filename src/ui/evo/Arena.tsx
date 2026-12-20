@@ -1,16 +1,20 @@
-import { type CSSProperties, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { type CSSProperties, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { encodeMatch, prepareMatch } from '../../sim/evo/codes'
+import { type MapId, mapParams } from '../../sim/evo/maps'
+import { type LoggedPower, MANA, manaAt, type Power, POWER_RULES, POWERS } from '../../sim/evo/powers'
+import { type Stage, stageOver } from '../../sim/evo/run'
 import { tickRng } from '../../sim/rng'
-import { DEFAULT_PARAMS, type EvoParams } from '../../sim/evo/params'
+import type { EvoParams } from '../../sim/evo/params'
 import { initState, score, step } from '../../sim/evo/sim'
 import { type Animal, type Birth, type EvoState, GENES, type Rule, type Species } from '../../sim/evo/types'
 import { Confetti } from '../art/Confetti'
+import { Icon } from '../art/Icon'
 import { drawWeed, INK } from '../art/fish'
 import { CopyBox } from '../CopyBox'
 import { LineChart, type Sample, SampleTable } from '../LineChart'
 import { bodyRadius, drawCreature } from './creature'
 import { Preview } from './Preview'
-import { displayColors, GENE_INFO, ruleText } from './labels'
+import { displayColors, GENE_INFO, MAP_INFO, POWER_INFO, ruleText } from './labels'
 
 const SPEEDS = [1, 4, 16] as const
 const TICKS_PER_SECOND = 60
@@ -23,12 +27,31 @@ const DETAIL_LIMIT = 120
 
 const sample = (s: EvoState): Sample => ({ at: s.tick, values: s.teams.map((t) => t.alive) })
 
-export function Arena({ entries, params = DEFAULT_PARAMS, mine, actions }: {
-  entries: Species[]; params?: EvoParams; mine?: string; actions?: ReactNode
+interface Effect { type: Power; x: number; y: number; at: number }
+const EFFECT_MS = 700
+const NO_LOG: readonly LoggedPower[] = []
+
+export function Arena({ entries, map = 'meadow', params: custom, stage, mine, hands = false, boost = 0, log: recorded = NO_LOG, onFinish, actions }: {
+  entries: Species[]
+  map?: MapId
+  /** 除錯頁用，會蓋過地圖的數值 */
+  params?: EvoParams
+  /** 闖關的一關，有給就不看 entries 和 map */
+  stage?: Stage
+  mine?: string
+  /** 可以用神之手；boost 是神力卡的張數 */
+  hands?: boolean
+  boost?: number
+  /** 看別人的比賽時，照紀錄重播 */
+  log?: readonly LoggedPower[]
+  onFinish?: (won: boolean) => void
+  actions?: ReactNode
 }) {
-  const { species, seed } = useMemo(() => prepareMatch(entries), [entries])
+  const { species, seed, params, herds, ground } = useMemo(() => stage
+    ? { ...stage, ground: stage.map }
+    : { ...prepareMatch(entries), params: custom ?? mapParams(map), herds: [], ground: map }, [entries, map, custom, stage])
   const colors = useMemo(() => displayColors(species), [species])
-  const [shown, setShown] = useState(() => initState(species, seed, params))
+  const [shown, setShown] = useState(() => initState(species, seed, params, herds))
   const [samples, setSamples] = useState<Sample[]>(() => [sample(shown)])
   const [playing, setPlaying] = useState(true)
   const [speed, setSpeed] = useState<number>(1)
@@ -39,15 +62,38 @@ export function Arena({ entries, params = DEFAULT_PARAMS, mine, actions }: {
   const history = useRef(samples)
   const canvas = useRef<HTMLCanvasElement>(null)
   const selectedId = selected?.birth.id ?? null
-  const done = shown.tick >= params.ticks
+  const team = stage ? 0 : species.findIndex((s) => s.name === mine)
+  const ended = (s: EvoState) => (stage ? stageOver(s, params.ticks) : s.tick >= params.ticks || s.animals.length === 0)
+  const done = ended(shown)
+
+  const [power, setPower] = useState<Power | null>(null)
+  const [log, setLog] = useState(recorded)
+  // 打完以後再看一次，就照剛剛的紀錄播，不能再出手
+  const [replaying, setReplaying] = useState(false)
+  const uses = useRef(log)
+  const aim = useRef<{ x: number; y: number } | null>(null)
+  const effects = useRef<Effect[]>([])
+  const canCast = hands && team >= 0 && !replaying && !done
+  const armed = canCast ? power : null
+  const mana = manaAt(log.filter((u) => u.tick <= shown.tick), shown.tick, boost)
+
+  const reported = useRef(false)
+  useEffect(() => {
+    if (!done || reported.current) return
+    reported.current = true
+    onFinish?.(score(shown).ranking.some((r) => r.team === team && r.rank === 1))
+  })
 
   const publish = () => {
     setShown(live.current)
     setSamples(history.current)
     setSelected((old) => old && (live.current.animals.find((a) => a.birth.id === old.birth.id) ?? old))
   }
-  const restart = () => {
-    live.current = initState(species, seed, params)
+  const restart = (again: boolean) => {
+    if (again) { uses.current = NO_LOG; setLog(NO_LOG) }
+    setReplaying(!again)
+    setLink('')
+    live.current = initState(species, seed, params, herds)
     history.current = [sample(live.current)]
     setSelected(null)
     setPlaying(true)
@@ -58,36 +104,60 @@ export function Arena({ entries, params = DEFAULT_PARAMS, mine, actions }: {
   useEffect(() => {
     const ctx = canvas.current!.getContext('2d')!
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    const draw = () => drawWorld(ctx, live.current, species, colors, params.world, focus, selectedId, playing && !still)
+    const draw = (now = performance.now()) => {
+      drawWorld(ctx, live.current, species, colors, params.world, ground, focus, selectedId, playing && !still)
+      effects.current = effects.current.filter((e) => now - e.at < EFFECT_MS)
+      drawEffects(ctx, params.world, effects.current, now, armed && aim.current ? { type: armed, ...aim.current } : null)
+    }
     draw()
-    if (!playing || done) return
+    if (done) return
     let frame = 0, last = performance.now(), owed = 0, lastPublish = last
     const loop = (now: number) => {
       // 切到別的分頁再回來時，不要一次補太多
       // 第一格的 now 可能比 last 早，要夾在 0 以上；Infinity 也不能拿來乘（0 × Infinity = NaN）
       const elapsed = Math.max(0, Math.min(now - last, 100)) / 1000
-      owed = speed === Infinity ? params.ticks : owed + elapsed * TICKS_PER_SECOND * speed
+      owed = !playing ? 0 : speed === Infinity ? params.ticks : owed + elapsed * TICKS_PER_SECOND * speed
       last = now
       const start = performance.now()
-      while (owed >= 1 && live.current.tick < params.ticks) {
+      while (owed >= 1 && !ended(live.current)) {
         if (performance.now() - start > BUDGET_MS) { owed = 0; break }
-        live.current = step(live.current, [], tickRng(seed, live.current.tick), params)
+        const { tick } = live.current
+        const now = uses.current.filter((u) => u.tick === tick)
+        // 自己剛出手的特效在點下去時就放過了
+        if (!canCast) effects.current.push(...now.map((u) => ({ ...u, at: performance.now() })))
+        live.current = step(live.current, now, tickRng(seed, tick), params)
         if (live.current.tick % SAMPLE_EVERY === 0) history.current = [...history.current, sample(live.current)]
         owed--
       }
       draw()
-      const finished = live.current.tick >= params.ticks
-      if (finished || now - lastPublish > 200) { lastPublish = now; publish() }
+      const finished = ended(live.current)
+      if (finished || (playing && now - lastPublish > 200)) { lastPublish = now; publish() }
       if (!finished) frame = requestAnimationFrame(loop)
     }
     frame = requestAnimationFrame(loop)
     return () => cancelAnimationFrame(frame)
-  }, [playing, done, speed, focus, selectedId, species, colors, params, seed])
+  }, [playing, done, speed, focus, selectedId, species, colors, params, seed, ground, armed, canCast, stage])
 
-  const pick = (e: MouseEvent<HTMLCanvasElement>) => {
-    const box = e.currentTarget.getBoundingClientRect()
-    const unit = box.width / params.world
-    const px = e.clientX - box.left, py = e.clientY - box.top
+  const locate = (e: { currentTarget: HTMLCanvasElement; clientX: number; clientY: number }) => {
+    const c = e.currentTarget, box = c.getBoundingClientRect()
+    return { px: e.clientX - box.left - c.clientLeft, py: e.clientY - box.top - c.clientTop, unit: c.clientWidth / params.world }
+  }
+  const cast = (type: Power, px: number, py: number, unit: number) => {
+    const { tick } = live.current
+    const at = (v: number) => Math.max(0, Math.min(params.world - 1, Math.floor(v / unit)))
+    const next = [...uses.current, { tick, team, type, x: at(px), y: at(py) }]
+    if (ended(live.current) || manaAt(next, tick, boost) < 0) return
+    uses.current = next
+    setLog(next)
+    effects.current.push({ type, x: at(px), y: at(py), at: performance.now() })
+  }
+  const hover = (e: PointerEvent<HTMLCanvasElement>) => {
+    const { px, py, unit } = locate(e)
+    aim.current = e.pointerType === 'mouse' ? { x: px / unit, y: py / unit } : null
+  }
+  const pick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    const { px, py, unit } = locate(e)
+    if (armed) { cast(armed, px, py, unit); return }
     let best: Animal | null = null, bestD = 24 * 24
     for (const a of live.current.animals) {
       const d = (a.x * unit - px) ** 2 + (a.y * unit - py) ** 2
@@ -114,7 +184,10 @@ export function Arena({ entries, params = DEFAULT_PARAMS, mine, actions }: {
       )}
       <div className="controls">
         {done
-          ? <button className="primary" onClick={restart}>重播</button>
+          ? <>
+            <button className={actions ? '' : 'primary'} onClick={() => restart(false)}>重播</button>
+            {hands && !stage && <button onClick={() => restart(true)}>同一批對手再來</button>}
+          </>
           : <button className="primary" onClick={() => setPlaying(!playing)}>{playing ? '暫停' : '播放'}</button>}
         <div className="speeds" role="group" aria-label="播放速度">
           {SPEEDS.map((s) => <button key={s} aria-pressed={speed === s} onClick={() => setSpeed(s)}>{s}×</button>)}
@@ -125,10 +198,25 @@ export function Arena({ entries, params = DEFAULT_PARAMS, mine, actions }: {
       </div>
       <div className="arena-grid">
         <div>
-          <canvas ref={canvas} className="world" onClick={pick} role="img"
-            aria-label="對戰地圖，點一隻生物可以看牠的基因和家譜" />
+          <canvas ref={canvas} className="world" onClick={pick} onPointerMove={hover} onPointerLeave={() => { aim.current = null }} role="img"
+            aria-label={armed ? `對戰地圖，點一下就${POWER_INFO[armed].name}` : '對戰地圖，點一隻生物可以看牠的基因和家譜'} />
         </div>
         <div className="side">
+          {canCast && (
+            <div className="powers" role="group" aria-label="神之手">
+              <div className="mana"><span>神力 {Math.floor(mana)}</span>
+                <div className="meter"><div style={{ width: `${(mana / MANA.max) * 100}%` }} /></div></div>
+              {POWERS.map((t) => (
+                <button key={t} aria-pressed={power === t} className={mana < POWER_RULES[t].cost ? 'poor' : ''} onClick={() => setPower(power === t ? null : t)}>
+                  <Icon name={POWER_INFO[t].icon} /><b>{POWER_INFO[t].name}</b><small>{POWER_RULES[t].cost} 神力</small>
+                </button>
+              ))}
+              <p role="status">{power
+                ? `${POWER_INFO[power].text}。${mana < POWER_RULES[power].cost ? '神力還不夠，等一下' : '點地圖施放'}`
+                : '挑一招，再點地圖。沒挑時點生物可以看基因。'}</p>
+            </div>
+          )}
+          {!canCast && log.length > 0 && <p><small>{replaying ? '照剛剛的過程重播' : '這場有人用神之手'}，一共出手 {log.length} 次</small></p>}
           <div className="card">
             <h2>{done ? '最終排名' : '目前排名'}</h2>
             <ol className="ranking">
@@ -162,8 +250,8 @@ export function Arena({ entries, params = DEFAULT_PARAMS, mine, actions }: {
       </div>
       <div className="actions">
         {actions}
-        {params === DEFAULT_PARAMS && (
-          <button onClick={() => setLink(`${location.href.split('#')[0]}#evo=${encodeMatch(entries)}`)}>分享比賽</button>
+        {!stage && !custom && (done || !hands) && (
+          <button onClick={() => setLink(`${location.href.split('#')[0]}#evo=${encodeMatch(entries, { map, log })}`)}>分享比賽</button>
         )}
       </div>
       {link && <CopyBox label="比賽連結（誰打開都是同一個結果）" value={link} />}
@@ -197,20 +285,54 @@ function layer(size: number, paint: (ctx: CanvasRenderingContext2D) => void) {
   paint(canvas.getContext('2d')!)
   return canvas
 }
-let ground: HTMLCanvasElement | null = null
-/** 草地只畫一次，之後每格直接貼上。 */
-function meadow(px: number) {
-  if (ground?.width === px) return ground
-  return ground = layer(px, (ctx) => {
-    ctx.fillStyle = '#dff3bd'
+const grounds = new Map<string, HTMLCanvasElement>()
+/** 地面只畫一次，之後每格直接貼上。 */
+function groundOf(map: MapId, px: number) {
+  const key = `${map}/${px}`
+  const found = grounds.get(key)
+  if (found) return found
+  const [base, dark, light] = MAP_INFO[map].ground
+  const made = layer(px, (ctx) => {
+    ctx.fillStyle = base
     ctx.fillRect(0, 0, px, px)
     for (let i = 0; i < 26; i++) {
-      ctx.fillStyle = i % 2 ? 'rgba(190,226,142,.55)' : 'rgba(240,250,214,.7)'
+      ctx.fillStyle = i % 2 ? dark : light
       ctx.beginPath()
       ctx.ellipse(((i * 337) % 100) / 100 * px, ((i * 589) % 100) / 100 * px, px * (0.05 + (i % 5) * 0.018), px * (0.03 + (i % 4) * 0.014), i, 0, Math.PI * 2)
       ctx.fill()
     }
   })
+  grounds.set(key, made)
+  return made
+}
+
+const GLOW: Record<Power, string> = { feast: '#2a7539', bless: '#c2297b', gust: '#1f78cc', bolt: '#8a5a00' }
+/** 施放的圈圈，還有滑鼠瞄準時的範圍。 */
+function drawEffects(ctx: CanvasRenderingContext2D, world: number, list: readonly Effect[], now: number, aim: { type: Power; x: number; y: number } | null) {
+  const unit = ctx.canvas.width / world
+  const ring = (type: Power, x: number, y: number, r: number, fill: number, line: number) => {
+    ctx.beginPath()
+    ctx.arc(x * unit, y * unit, r * unit, 0, Math.PI * 2)
+    ctx.fillStyle = ctx.strokeStyle = GLOW[type]
+    ctx.globalAlpha = fill; ctx.fill()
+    ctx.globalAlpha = line; ctx.lineWidth = unit * 0.5; ctx.stroke()
+  }
+  if (aim) ring(aim.type, aim.x, aim.y, POWER_RULES[aim.type].radius, 0.12, 0.8)
+  for (const { type, x, y, at } of list) {
+    const p = Math.max(0, (now - at) / EFFECT_MS), { radius } = POWER_RULES[type]
+    ring(type, x, y, radius * (0.4 + 0.6 * Math.min(1, p * 2.5)), 0.35 * (1 - p), 1 - p)
+    if (type === 'bolt' && p < 0.6) {
+      ctx.globalAlpha = 1 - p
+      ctx.strokeStyle = INK; ctx.lineJoin = 'round'
+      for (const [color, width] of [[INK, 2.6], ['#ffd93b', 1.5]] as const) {
+        ctx.strokeStyle = color; ctx.lineWidth = unit * width
+        ctx.beginPath()
+        for (let k = 0; k <= 6; k++) ctx.lineTo((x + (k === 6 ? 0 : k % 2 ? 4 : -4)) * unit, (y - 60 + k * 10) * unit)
+        ctx.stroke()
+      }
+    }
+  }
+  ctx.globalAlpha = 1
 }
 let tuftLayer: HTMLCanvasElement | null = null
 function sprout(size: number) {
@@ -220,12 +342,12 @@ function sprout(size: number) {
 
 function drawWorld(
   ctx: CanvasRenderingContext2D, state: EvoState, species: readonly Species[], colors: string[],
-  world: number, focus: number | null, selectedId: number | null, lively: boolean,
+  world: number, map: MapId, focus: number | null, selectedId: number | null, lively: boolean,
 ) {
   const px = VIEW * Math.min(2, devicePixelRatio || 1)
   if (ctx.canvas.width !== px) ctx.canvas.width = ctx.canvas.height = px
   const unit = px / world
-  ctx.drawImage(meadow(px), 0, 0)
+  ctx.drawImage(groundOf(map, px), 0, 0)
   const tuft = sprout(Math.ceil(unit * 2.4))
   for (const p of state.plants) ctx.drawImage(tuft, p.x * unit - tuft.width / 2, p.y * unit - tuft.width / 2)
   const beat = lively ? performance.now() / 90 : 0

@@ -14,6 +14,13 @@ const PATHS = {
   boost: <path d="M3 9v6h4l8 5V4L7 9zM17.500 8.500a5 5 0 0 1 0 7z" />,
   debunk: <path d="M12 2l8 3v6c0 5-3.500 9-8 11-4.500-2-8-6-8-11V5zM10.800 15.500l6-6-1.600-1.600-4.400 4.400-2-2-1.600 1.600z" fillRule="evenodd" />,
   tag: <path d="M3 3h9l9 9-9 9-9-9zM7.500 9.200a1.700 1.700 0 1 0 0-3.400 1.700 1.700 0 0 0 0 3.400z" fillRule="evenodd" />,
+  bolt: <path d="M14 1L4 14h6l-2 9L20 9h-7z" />,
+  gust: <path fill="none" stroke="currentColor" strokeWidth="2.600" strokeLinecap="round" d="M2 8h12a3 3 0 1 0-3-3M2 13h17a3 3 0 1 1-3 3M2 18h8" />,
+  heart: <path d="M12 21C5 15 2 12 2 8a5 5 0 0 1 10-2 5 5 0 0 1 10 2c0 4-3 7-10 13z" />,
+  invader: <path d="M12 1l3 5 5-2-1 5 4 3-4 3 1 5-5-2-3 5-3-5-5 2 1-5-4-3 4-3-1-5 5 2zM8.500 10a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400zM15.500 10a1.700 1.700 0 1 0 0 3.400 1.700 1.700 0 0 0 0-3.400z" fillRule="evenodd" />,
+  poison: <path d="M12 2a8 8 0 0 0-5 14.200V21h10v-4.800A8 8 0 0 0 12 2zM9 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4zM15 9a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fillRule="evenodd" />,
+  erase: <path d="M14 3l7 7-9 10H7l-4-4zM7.500 13l-1.800 2.800L8 18h3l2-2z" fillRule="evenodd" />,
+  plant: <path d="M11 22V12C5 12 3 8 3 4c5 0 8 2 9 6 1-5 4-7 9-7 0 6-3 10-8 10v9z" />,
   none: <path d="M6 5h4v14H6zM14 5h4v14h-4z" />,
 } satisfies Record<string, ReactNode>
 
