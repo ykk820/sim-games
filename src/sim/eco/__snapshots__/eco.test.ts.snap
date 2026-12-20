@@ -1,0 +1,14 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`生態缸引擎 > 固定種子跑 600 步，跟快照一致 1`] = `
+{
+  "census": {
+    "grazers": 81,
+    "hunters": 18,
+    "invaders": 0,
+    "plants": 462,
+  },
+  "hash": 2550323687,
+  "index": 91,
+}
+`;

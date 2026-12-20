@@ -1,0 +1,12 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`世界 > 固定種子跑三天，結果跟快照一致 1`] = `
+{
+  "grazers": 43,
+  "hunters": 17,
+  "index": 85,
+  "invaders": 0,
+  "nextId": 806,
+  "plants": 423,
+}
+`;

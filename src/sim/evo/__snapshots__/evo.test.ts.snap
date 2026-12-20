@@ -1,0 +1,25 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`演化對戰模擬 > 固定種子跑 1000 步，跟快照一致 1`] = `
+{
+  "alive": [
+    0,
+    184,
+    0,
+    0,
+    0,
+    12,
+  ],
+  "hash": 1738577635,
+  "kills": [
+    0,
+    692,
+    25,
+    0,
+    12,
+    0,
+  ],
+  "plants": 400,
+  "tick": 1000,
+}
+`;
